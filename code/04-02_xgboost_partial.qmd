@@ -663,7 +663,7 @@ In this exercise, we covered: -XGBoost algorithm.
 
 -   10-fold cross-validation as the resampling method
 
--   Evaluation using **RMSE** and **R²** metrics
+-   Evaluation using **RMSE** and **R²** metricsa
 
 -   Model validation with test set performance
 
