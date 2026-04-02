@@ -75,10 +75,10 @@ Our learning objectives are to:
 1.  Initialize with a base prediction (e.g., mean in regression).
 2.  Compute residuals between prediction and actual values.
 3.  Train a tree to predict these residuals (gradients).
-4.  Update the model by adding the new tree’s predictions.
+4.  Update the model by adding the new tree’s predictions. (Learn a little bit better from each other)
 5.  Repeat steps 2–4 for a set number of iterations or until convergence.
 
-![Boosted Trees](https://miro.medium.com/v2/resize:fit:720/format:webp/1*eosJ6Yg0epLuH5kHsMaPWQ.png)
+![Boosted Trees ](https://miro.medium.com/v2/resize:fit:720/format:webp/1*eosJ6Yg0epLuH5kHsMaPWQ.png)
 
 # What is Ensemble Learning?
 
@@ -237,7 +237,7 @@ library(xgboost)      # XGBoost implementation in R
 library(ranger)       # Fast implementation of Random Forests
 library(tidyverse)    # Data wrangling and visualization
 library(doParallel)   # For parallel computing (useful during resampling/tuning)
-#library(caret)       # Other great library for Machine Learning 
+library(caret)       # Other great library for Machine Learning 
 ```
 
 # Load the data set
@@ -328,7 +328,7 @@ weather_recipe <- recipe(strength_gtex ~ ., data = weather_train) %>% # Remove i
   step_rm(
     year,       # Remove year identifier
     site,       # Remove site identifier
-    matches("Jan|Feb|Mar|Apr|Nov|Dec")  # Remove non-growing season months
+    matches("jan|fev|mar|abr|nov|dec")  # Remove non-growing season months
   )
 weather_recipe
 ```
@@ -362,14 +362,21 @@ XgBoost **hyperparameters**:
 
 ```{r xgb_spec}
 xgb_spec <- #Specifying XgBoost as our model type, asking to tune the hyperparameters
+  boost_tree(
    # Total number of boosting iterations
-         # Maximum depth of each tree
+    trees = tune(),
+            # Maximum depth of each tree
+    tree_depth = tune(),  
              # Minimum samples required to split a node
+    min_n = tune(),   
         # Step size shrinkage for each boosting step
-
+    learn_rate = tune()
+      ) %>%
         #specify engine 
-  
+  set_engine("xgboost") %>% # This is where we can change other boost algorithm   
        # Set to mode
+  set_mode("regression") #xgboost can be used to regression and classification
+
 xgb_spec
 
 ```
@@ -392,7 +399,14 @@ resampling_foldcv$splits[[1]]
 We use Latin hypercube sampling to generate a diverse grid of hyperparameter combinations:
 
 ```{r }
-xgb_grid <- 
+xgb_grid <- grid_latin_hypercube(
+  tree_depth(),
+  min_n(),
+  learn_rate(),
+  trees(),
+  size = 100 # Create 100 combinations to export, can be more or less, the more the better chance to get a better model.
+  
+)
 
 xgb_grid
 ```
@@ -407,42 +421,51 @@ ggplot(data = xgb_grid,
              show.legend = FALSE)
 ```
 
-## 3. Model Tuning  
-To explore this extensive grid, we are going to use a method called **ANOVA Racing**.  
+## 3. Model Tuning
 
-It works by:  
+To explore this extensive grid, we are going to use a method called **ANOVA Racing**.
 
-1. Evaluating all of the candidate models, but only for a few resamples.  
+It works by:
 
-2. Determining which candidates have a low probability of being selected.  
+1.  Evaluating all of the candidate models, but only for a few resamples.
 
-3. Eliminate poor candidates.  
+2.  Determining which candidates have a low probability of being selected.
 
-4. Repeat with next resample (until no more resamples remain).  
+3.  Eliminate poor candidates.
 
-This can result in fitting a small number of models.
-It is not an iterative search; it is an adaptive grid search.
+4.  Repeat with next resample (until no more resamples remain).
+
+This can result in fitting a small number of models. It is not an iterative search; it is an adaptive grid search.
 
 ```{r xgb_grid_result}
+#Pay attention for this to exam.
+
 set.seed(76544)
 
-xgb_res <- ##(object = xgb_spec,
+registerDoParallel(cores = parallel::detectCores() - 1) # Different samples to different cores, this is intersting to do independent training and we do wanna use all of them - 1 to do all of the computer does.
+
+
+xgb_res <- tune_race_anova(object = xgb_spec, #Exam, probably
                       preprocessor = weather_recipe,
                       resamples = resampling_foldcv,
                       grid = xgb_grid,
                       control = control_race(save_pred = TRUE))
 
-
+stopImplicitCluster()
 
 beepr::beep()
 xgb_res$.metrics[[2]]
 ```
 
 Let's check the race results
+
 ```{r}
+plot_race(xgb_res)
+
+#Analysis Stage is the fold, it stop running the ones with statistcal difference and keeps the other ones. 
 ```
 
-Notice how some combinations were dropped off early due to poor fit metrics on some initial resamples.  
+Notice how some combinations were dropped off early due to poor fit metrics on some initial resamples.
 
 ## 4. Select Best Models
 
@@ -525,7 +548,8 @@ best_rmse %>%
             best_rmse_one_std_err, 
             best_r2, 
             best_r2_pct_loss, 
-            best_r2_one_std_error)
+            best_r2_one_std_error) %>%
+  dplyr::select(source, everything())
 ```
 
 ## 5. Final Specification
