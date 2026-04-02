@@ -78,7 +78,7 @@ Our learning objectives are to:
 4.  Update the model by adding the new tree’s predictions. (Learn a little bit better from each other)
 5.  Repeat steps 2–4 for a set number of iterations or until convergence.
 
-![Boosted Trees ](https://miro.medium.com/v2/resize:fit:720/format:webp/1*eosJ6Yg0epLuH5kHsMaPWQ.png)
+![Boosted Trees](https://miro.medium.com/v2/resize:fit:720/format:webp/1*eosJ6Yg0epLuH5kHsMaPWQ.png)
 
 # What is Ensemble Learning?
 
